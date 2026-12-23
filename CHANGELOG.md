@@ -2,6 +2,15 @@
 
 All notable changes to this plugin will be documented in this file.
 
+## Unreleased
+
+- Require the post type's `publish_posts` capability to move a post into the
+  `archiveless` status, or from `archiveless` back to `publish`. Without it, a
+  post that isn't public yet is saved as `pending`. Code that runs without a
+  current user, such as cron and WP-CLI, is not affected.
+- Update `domutils` (under `htmlparser2`) and `seroval` to resolve high severity
+  `npm audit` issues.
+
 ## v1.2.1
 
 - Only load the admin sidebar script in the block editor. Previously it was
