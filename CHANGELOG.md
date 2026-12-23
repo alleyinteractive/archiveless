@@ -2,6 +2,11 @@
 
 All notable changes to this plugin will be documented in this file.
 
+## Unreleased
+
+- Update `domutils` (under `htmlparser2`) and `seroval` to resolve high severity
+  `npm audit` issues.
+
 ## v1.2.1
 
 - Only load the admin sidebar script in the block editor. Previously it was
