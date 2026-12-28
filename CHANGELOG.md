@@ -2,7 +2,7 @@
 
 All notable changes to this plugin will be documented in this file.
 
-## Unreleased
+## v1.3.0
 
 - Require the post type's `publish_posts` capability to move a post into the
   `archiveless` status, or from `archiveless` back to `publish`. Without it, a
