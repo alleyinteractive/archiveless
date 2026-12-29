@@ -60,6 +60,7 @@ class Archiveless {
 		add_action( 'init', [ $this, 'register_post_status' ] );
 		add_action( 'init', [ $this, 'register_post_meta' ] );
 		add_action( 'wp_loaded', [ $this, 'filter_rest_response' ] );
+		add_filter( 'wp_insert_post_data', [ $this, 'restrict_post_status' ], 10, 2 );
 		add_action( 'transition_post_status', [ $this, 'transition_post_status' ], 10, 3 );
 		add_action( 'added_post_meta', [ $this, 'updated_post_meta' ], 10, 4 );
 		add_action( 'updated_post_meta', [ $this, 'updated_post_meta' ], 10, 4 );
@@ -158,6 +159,54 @@ class Archiveless {
 	}
 
 	/**
+	 * Require the post type's publish capability to move a post that isn't
+	 * public yet into the `archiveless` status.
+	 *
+	 * @param array<mixed> $data    Slashed, sanitized, and processed post data.
+	 * @param array<mixed> $postarr Sanitized but otherwise unmodified post data.
+	 * @return array<mixed>
+	 */
+	public function restrict_post_status( $data, $postarr ): array {
+		if ( self::$status !== $data['post_status'] || $this->can_publish( $data['post_type'] ) ) {
+			return $data;
+		}
+
+		$previous = empty( $postarr['ID'] ) ? null : get_post( $postarr['ID'] );
+
+		if ( $previous && in_array( $previous->post_status, [ 'publish', self::$status ], true ) ) {
+			return $data;
+		}
+
+		$data['post_status'] = 'pending';
+
+		// Core prepared these for a public post. Reset them as it does for pending
+		// posts, or the post keeps its submission date and slug when published.
+		$data['post_name'] = '';
+		if ( empty( $postarr['post_date_gmt'] ) || '0000-00-00 00:00:00' === $postarr['post_date_gmt'] ) {
+			$data['post_date_gmt'] = '0000-00-00 00:00:00';
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Check if the current user can publish posts of a post type.
+	 *
+	 * @param string $post_type The post type.
+	 * @return bool
+	 */
+	protected function can_publish( string $post_type ): bool {
+		// Cron, WP-CLI, and other trusted code run without a current user.
+		if ( ! is_user_logged_in() ) {
+			return true;
+		}
+
+		$post_type_object = get_post_type_object( $post_type );
+
+		return ! $post_type_object || current_user_can( $post_type_object->cap->publish_posts );
+	}
+
+	/**
 	 * Register the custom post meta.
 	 */
 	public function register_post_meta(): void {
@@ -232,7 +281,7 @@ class Archiveless {
 		if ( $is_archiveless && 'publish' === $post_object->post_status ) {
 			// Archiveless was requested, but the post's status is currently publish, so we need to change it.
 			$post_object->post_status = self::$status;
-		} elseif ( ! $is_archiveless && self::$status === $post_object->post_status ) {
+		} elseif ( ! $is_archiveless && self::$status === $post_object->post_status && $this->can_publish( $post_object->post_type ) ) {
 			// Archiveless was turned off, so we need to set the post status back to publish.
 			$post_object->post_status = 'publish';
 		} else {
